@@ -1,0 +1,29 @@
+{
+  "mod_version": "4.1.0",
+  "mod_page": "https://www.nexusmods.com/crimsondesert/mods/651",
+  "archive_reader_source": "https://github.com/Ratty123/CDMW-Full/blob/4826449409d3842407b5e4225c0ba38eb7e6a3e3/cdmw/core/archive_format.py",
+  "sha256": {
+    "splash.png": "bcdd4f36271d21c566f308fb282fda2ee4fe3730c59b0b390c24ed95638b7519",
+    "baseline/renderpassatmosphericscattering.xml": "12efd4d0654b3889b11643b1be4b7a410d07bc41faf04349e83cca4160b8f19f",
+    "baseline/renderpasseffect.xml": "c412a846e04ed2ad099a114ec5c302784f7c1a25a25853db9a261432c8c11b52",
+    "baseline/renderpasseffectsystem.xml": "0503491c20c2e94e647d96cf4aab85cf1c4959f5ce7173a7e489deeee83a5183",
+    "baseline/renderpassfiltering.xml": "24b1460dbaf02ac031ca781b3faf63418631c42f030061c64ec270f96a7a69ae",
+    "baseline/renderpassglobalillumination.xml": "93351ad29f3287ea41cca235b95ce1a0b0e43ede9a7d4f89e3b8e844cfe730d4",
+    "baseline/renderpasslighting.xml": "7d84d8c4a8fae6d74beac3548bc7eee9f78d3827013a75a730adc95b5e6d4b9a",
+    "baseline/renderpasspostprocess.xml": "b694f303d0b3f711542bfaa4d533fb3597ca2c28bb6a42169cc3df9a97c1592f",
+    "baseline/renderpassshadow.xml": "71237b16a153238c4d08b954a3a7fb0eb17f26ca36244d50391beff621e996f9",
+    "baseline/renderpassssdm.xml": "3c36428981843b26e3b85fc7cd8f1742f5df8d611b754bbac40cf0168ea28f7a",
+    "baseline/renderpasstranslucency.xml": "3ef7c017c8c7c6a92fcafdf663b176700a738277b5c3bd5d56e70cbc952e9180",
+    "enhanced/renderpassatmosphericscattering.xml": "59f2da0f4ec17a09c5f5eec32a355f2a9e29faadf6d388fd5080e367757f1ca8",
+    "enhanced/renderpasseffect.xml": "b0da058582c74f4779efa0a942f57d5c9ee96edc0371e1a45e4a5e1e55778a19",
+    "enhanced/renderpasseffectsystem.xml": "bd845a49de30ce1210982090aeaeeef99cbfc5327b4054ecb9d40565219c947a",
+    "enhanced/renderpassfiltering.xml": "8ad69b103e770a869ec9ca789cb64b2dca06ecacc0b2e2d91fe277d58c431f32",
+    "enhanced/renderpassglobalillumination.xml": "bbb272da6236bb2ff8330f601131ad498933939ce885c71f1db9844b10f79c41",
+    "enhanced/renderpasslighting.xml": "c07a24d94b10f1095122c4568f3d983de372fc1948158f52413f578c9a608a02",
+    "enhanced/renderpasspostprocess.xml": "1d176fe7325829c6bfe75e29792e02e8779c7166d299778af6fa24ea046b14cb",
+    "enhanced/renderpassshadow.xml": "846035d6271416232350b077374ed37dea683a72951896d5589fa844486ade14",
+    "enhanced/renderpassssdm.xml": "9a9a6c7d27f6343b522793cd11bfd9459e49829d28323514dd0cae379cc8a17c",
+    "enhanced/renderpasstranslucency.xml": "4384cd2c8750d212d1685d2fdf5cb88408ffa6906a16f8cc62349bda7b8f2a6c"
+  },
+  "asi_sha256": "7f7a36a4b8cd03f379a3c3b2bb85aef98314bd64ba8253028086cf2f984ff3bd"
+}
