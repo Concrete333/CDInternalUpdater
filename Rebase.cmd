@@ -2,12 +2,6 @@
 setlocal
 set "UPDATER_PYTHON=%~dp0.venv\Scripts\python.exe"
 
-where git.exe >nul 2>&1
-if errorlevel 1 (
-    echo Install Git for Windows and add it to PATH. See README.md.
-    goto failed
-)
-
 if not exist "%UPDATER_PYTHON%" (
     where py.exe >nul 2>&1
     if errorlevel 1 (
@@ -31,6 +25,5 @@ exit /b %igo_exit%
 
 :setup_failed
 echo Setup failed. Check that Python 3.11 or newer is installed and try again.
-:failed
 pause
 exit /b 1

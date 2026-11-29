@@ -8,8 +8,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 from xml.etree import ElementTree as ET
@@ -19,10 +17,13 @@ from lz4.block import LZ4BlockError, decompress
 
 from dmm_swap import DATA, source_plugin, swap
 from locations import resolve_locations
+from merge_backend import merge_text
 from paz_index import ArchiveEntry, derive_chacha20_key_iv, parse_archive_pamt
 
 
-TOOL = Path(__file__).resolve().parent
+RESOURCES = Path(__file__).resolve().parent
+FROZEN = getattr(sys, "frozen", False)
+TOOL = Path(sys.executable).resolve().parent if FROZEN else RESOURCES
 DEFAULT_STAGING = TOOL / "staging"
 ORIGINAL = TOOL / "original-4.1.0"
 
@@ -194,26 +195,15 @@ def merge_shader_conditions(match: re.Match[str]) -> str:
 
 
 def rebase_pass(
-    name: str, current: bytes, original: bytes, enhanced: bytes, git: str, scratch: Path
+    name: str, current: bytes, original: bytes, enhanced: bytes
 ) -> MergeResult:
     validate_xml(current)
     if current == original:
         validate_xml(enhanced)
         return MergeResult(enhanced, "original enhancement")
 
-    labels = ("current", "original", "enhanced")
-    for label, data in zip(labels, (current, original, enhanced)):
-        (scratch / label).write_text(xml_text(data), encoding="utf-8", newline="\n")
-    result = subprocess.run(
-        [git, "merge-file", "-p", "--diff3", *labels], cwd=scratch,
-        capture_output=True, check=False,
-    )
-    if result.returncode < 0 or result.returncode > 127 or result.stderr:
-        error = result.stderr.decode(errors="replace").strip()
-        raise ValueError(f"Git could not merge {name} (exit {result.returncode}): {error}.")
-
-    merged = result.stdout.decode("utf-8")
-    if result.returncode and name == "renderpassglobalillumination.xml":
+    merged, has_conflicts = merge_text(xml_text(current), xml_text(original), xml_text(enhanced))
+    if has_conflicts and name == "renderpassglobalillumination.xml":
         merged = CONFLICT.sub(merge_shader_conditions, merged)
     if MARKER.search(merged):
         return MergeResult(None, "overlapping edits need review", merged.encode("utf-8"))
@@ -248,23 +238,15 @@ def publish(destination: Path, files: dict[str, bytes]) -> None:
 
 
 def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> int:
-    git = shutil.which("git")
-    if not git:
-        raise ValueError("Git for Windows must be on PATH to run the three-way merge.")
-
     build = steam_build(game)
-    manifest_source = json.loads((TOOL / "original-manifest.json").read_text(encoding="utf-8"))
+    manifest_source = json.loads((RESOURCES / "original-manifest.json").read_text(encoding="utf-8"))
     original = original_data(dmm, manifest_source)
     names = sorted(Path(key).name for key in original if key.startswith("baseline/"))
     current, archive_stamps = game_passes(game, names)
-    results = {}
-
-    with tempfile.TemporaryDirectory(prefix="igo-merge-") as tmp:
-        for name in names:
-            results[name] = rebase_pass(
-                name, current[name], original[f"baseline/{name}"],
-                original[f"enhanced/{name}"], git, Path(tmp),
-            )
+    results = {
+        name: rebase_pass(name, current[name], original[f"baseline/{name}"], original[f"enhanced/{name}"])
+        for name in names
+    }
     if steam_build(game) != build or any(file_stamp(path) != stamp for path, stamp in archive_stamps.items()):
         raise ValueError("Steam changed the game files while they were being read. Run again after the update.")
 
@@ -316,7 +298,12 @@ def main() -> int:
     parser.add_argument("--staging-dir", type=Path, default=DEFAULT_STAGING, help="where to write the result")
     parser.add_argument("--dmm-dir", type=Path, help="DMM folder containing config.json")
     parser.add_argument("--stage-only", action="store_true", help="stage the XMLs for review without swapping")
+    if FROZEN:
+        parser.add_argument("--licenses", action="store_true", help="print bundled third-party licenses")
     args = parser.parse_args()
+    if FROZEN and args.licenses:
+        print((RESOURCES / "third-party-licenses.txt").read_text(encoding="utf-8"))
+        return 0
     try:
         dmm, game = resolve_locations(TOOL, args.dmm_dir, args.game_dir)
         print(f"Using DMM at {dmm}")
@@ -328,4 +315,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    exit_code = main()
+    if FROZEN and len(sys.argv) == 1 and sys.stdin and sys.stdin.isatty():
+        try:
+            input("Press Enter to close...")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    raise SystemExit(exit_code)
