@@ -3,7 +3,6 @@
   "mod_page": "https://www.nexusmods.com/crimsondesert/mods/651",
   "archive_reader_source": "https://github.com/Ratty123/CDMW-Full/blob/4826449409d3842407b5e4225c0ba38eb7e6a3e3/cdmw/core/archive_format.py",
   "sha256": {
-    "splash.png": "bcdd4f36271d21c566f308fb282fda2ee4fe3730c59b0b390c24ed95638b7519",
     "baseline/renderpassatmosphericscattering.xml": "12efd4d0654b3889b11643b1be4b7a410d07bc41faf04349e83cca4160b8f19f",
     "baseline/renderpasseffect.xml": "c412a846e04ed2ad099a114ec5c302784f7c1a25a25853db9a261432c8c11b52",
     "baseline/renderpasseffectsystem.xml": "0503491c20c2e94e647d96cf4aab85cf1c4959f5ce7173a7e489deeee83a5183",

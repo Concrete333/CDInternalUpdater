@@ -1,7 +1,10 @@
+import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from rebase import check_installed_xmls, rebase_pass
+from rebase import PACKAGE_PREFIX, check_installed_xmls, rebase_pass, sha256
 
 
 class InstalledGraphicsTests(unittest.TestCase):
@@ -9,17 +12,50 @@ class InstalledGraphicsTests(unittest.TestCase):
     baseline = b'<A value="0"/>\n<B value="0"/>\n<C value="0"/>\n'
     enhanced = b'<A value="1"/>\n<B value="0"/>\n<C value="1"/>\n'
 
-    def test_recognize_previous_update_without_its_staging_folder(self):
-        patched = self.baseline.replace(b'<B value="0"/>', b'<B value="2"/>')
-        expected = self.enhanced.replace(b'<B value="0"/>', b'<B value="2"/>')
-        self.assertEqual(rebase_pass(self.name, patched, self.baseline, self.enhanced).enhanced, expected)
-        check_installed_xmls(
-            Path("mod"), {"baseline/lighting.xml": patched, "enhanced/lighting.xml": expected},
-            original={"baseline/lighting.xml": self.baseline, "enhanced/lighting.xml": self.enhanced},
-        )
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.staging = Path(scratch.name)
+        default = patch("rebase.DEFAULT_STAGING", self.staging)
+        default.start()
+        self.addCleanup(default.stop)
+        self.original = self.pair(self.baseline, self.enhanced)
+        self.previous = self.pair(self.baseline.replace(b'<B value="0"/>', b'<B value="2"/>'),
+                                  self.enhanced.replace(b'<B value="0"/>', b'<B value="2"/>'))
 
-    def test_refuse_new_mod_settings_even_with_original_baseline(self):
-        original = {"baseline/lighting.xml": self.baseline, "enhanced/lighting.xml": self.enhanced}
-        installed = {**original, "enhanced/lighting.xml": self.enhanced.replace(b'"1"', b'"2"')}
-        with self.assertRaisesRegex(ValueError, "may be from a newer mod"):
-            check_installed_xmls(Path("mod"), installed, original=original)
+    def pair(self, baseline, enhanced):
+        return {f"baseline/{self.name}": baseline, f"enhanced/{self.name}": enhanced}
+
+    def check(self, installed):
+        check_installed_xmls(installed, original=self.original, updated=self.original, staging=self.staging)
+
+    def record(self, pair, build="123"):
+        package = self.staging / (PACKAGE_PREFIX + build)
+        package.mkdir()
+        entry = {"game_sha256": sha256(pair[f"baseline/{self.name}"]),
+                 "enhanced_sha256": sha256(pair[f"enhanced/{self.name}"])}
+        manifest = {"mod_version": "4.1.0", "steam_build": build, "passes": {self.name: entry}}
+        (package / "manifest.json").write_text(json.dumps(manifest))
+
+    def test_consistent_paired_edits_are_preserved(self):
+        base, tuned = self.previous.values()
+        self.assertEqual(rebase_pass(self.name, base, self.baseline, self.enhanced).enhanced, tuned)
+        with self.assertRaisesRegex(ValueError, "installed files are unchanged"):
+            self.check(self.previous)
+
+    def test_previous_record_must_match_both_files(self):
+        self.record(self.previous)
+        self.check(self.previous)
+        for key in self.previous:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.check({**self.previous, key: self.original[key]})
+
+    def test_two_separate_records_cannot_be_combined(self):
+        self.record(self.previous)
+        self.record(self.original, build="456")
+        with self.assertRaises(ValueError):
+            self.check(self.pair(self.baseline, self.previous[f"enhanced/{self.name}"]))
+
+    def test_accept_original_and_current_game_pairs_without_history(self):
+        for pair in (self.original, self.previous):
+            check_installed_xmls(pair, original=self.original, updated=self.previous, staging=self.staging)

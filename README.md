@@ -1,19 +1,19 @@
 # Crimson Desert Internal Graphics Updater
 
-Use this after Steam patches Crimson Desert to update the graphics files for [Internal Graphics Overhaul](https://www.nexusmods.com/crimsondesert/mods/651). You'll need the mod installed in Definitive Mod Manager (DMM).
+Use this after Steam patches Crimson Desert to update the graphics files for [Internal Graphics Overhaul](https://www.nexusmods.com/crimsondesert/mods/651). It reapplies the mod's changes to ten files that control lighting, shadows and other effects. You'll need the mod installed in Definitive Mod Manager (DMM).
 
 ## Run the updater
 
-1. [Download CDInternalUpdater.exe for 64-bit Windows](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.1/CDInternalUpdater.exe). Save it in a folder you can find again, such as `Documents\Crimson Desert Updater`.
+1. [Download CDInternalUpdater.exe for 64-bit Windows](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.2/CDInternalUpdater.exe). Save it in a folder you can find again, such as `Documents\Crimson Desert Updater`.
 2. Let Steam finish updating the game. Close Crimson Desert, open DMM, then double-click **CDInternalUpdater.exe**. If it asks where DMM or the game is installed, drag the requested folder from File Explorer into the updater window and press **Enter**.
-3. When the update finishes, make sure Internal Graphics Overhaul is enabled in DMM and start the game. Run the same updater again after the next Steam patch.
+3. When the update finishes, make sure Internal Graphics Overhaul is enabled in DMM and start the game. Keep the updater in this folder and run it again after the next Steam patch.
 
-If the game and mod change the same setting and the updater can't combine them, it leaves your installed files alone. Include the folder ending in `-needs-review` if you report the problem.
+If the updater finds graphics files it cannot recognize, it stops and keeps your settings. If the game and mod change the same setting and the updater can't combine them, it leaves your installed files alone. Include the folder ending in `-needs-review` if you report the problem.
 
 <details>
 <summary>Run the Python scripts instead</summary>
 
-Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/). Download the [source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.1.zip), right-click it and choose **Extract All**. Open the extracted folder and double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
+Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/). Download the [source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.2.zip), right-click it and choose **Extract All**. Open the extracted folder and double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
 
 </details>
 

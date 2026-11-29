@@ -27,6 +27,7 @@ FROZEN = getattr(sys, "frozen", False)
 TOOL = Path(sys.executable).resolve().parent if FROZEN else RESOURCES
 DEFAULT_STAGING = TOOL / "staging"
 ORIGINAL = TOOL / "original-4.1.0"
+PACKAGE_PREFIX = "Crimson-Desert-IGO-4.1.0-Steam-"
 
 BARE_AMPERSAND = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#[0-9]+;|#x[0-9a-fA-F]+;)")
 COMMENTS = re.compile(r"<!--(.*?)-->", re.S)
@@ -79,15 +80,11 @@ def original_data(dmm: Path, manifest: dict) -> dict[str, bytes]:
     for name, expected in manifest["sha256"].items():
         path = source / name
         if not path.is_file() or sha256(payload := path.read_bytes()) != expected:
-            raise ValueError(
-                f"Original 4.1.0 data is required. Restore an untouched CrimsonInternalGraphicsData "
-                f"copy from the mod archive into {ORIGINAL} and retry. First differing file: {path}."
-            )
+            raise ValueError(f"Couldn't verify the original 4.1.0 file {name}. Your installed files are unchanged.")
         data[name] = payload
 
     if source != ORIGINAL:
         publish(ORIGINAL, data)
-        print(f"Saved the original 4.1.0 XMLs to {ORIGINAL}")
     return data
 
 
@@ -244,25 +241,40 @@ def publish(destination: Path, files: dict[str, bytes]) -> None:
         raise ValueError(f"{destination} already exists with different contents. Choose another staging folder.")
 
 
-def check_installed_xmls(folder: Path, installed: dict[str, bytes], *, original: dict[str, bytes]) -> None:
-    # A new mod release can change the XMLs while keeping the same plugin.
-    # Replay 4.1.0 against the installed baseline to recognize earlier updates
-    # even when the updater has moved and its old staging folder is unavailable.
-    for baseline, current in installed.items():
-        if not baseline.startswith("baseline/"):
-            continue
-        name = Path(baseline).name
-        enhanced = f"enhanced/{name}"
-        try:
-            expected = rebase_pass(name, current, original[baseline], original[enhanced]).enhanced
-        except (ET.ParseError, UnicodeError):
-            expected = None
-        if expected != installed[enhanced]:
-            raise ValueError(
-                f"The installed files for {name} in {folder} do not match Internal Graphics Overhaul 4.1.0 "
-                "or a previous update made from it. They may be from a newer mod or have been edited. "
-                "Your installed files have been left alone."
-            )
+def check_installed_xmls(installed: dict[str, bytes], *, original: dict[str, bytes],
+                         updated: dict[str, bytes], staging: Path) -> None:
+    # Compare both halves to the same independent reference. Using the installed
+    # baseline to regenerate a reference would also reproduce a user's paired edit.
+    unknown = {}
+    for key, baseline in installed.items():
+        if key.startswith("baseline/"):
+            name = Path(key).name
+            enhanced = f"enhanced/{name}"
+            pair = (baseline, installed[enhanced])
+            if pair not in ((original[key], original[enhanced]), (updated[key], updated[enhanced])):
+                unknown[name] = (sha256(baseline), sha256(installed[enhanced]))
+    if not unknown:
+        return
+
+    for directory in {staging, DEFAULT_STAGING}:
+        for path in directory.glob(f"{PACKAGE_PREFIX}*/manifest.json"):
+            build = path.parent.name.removeprefix(PACKAGE_PREFIX)
+            if not build.isdecimal():
+                continue
+            try:
+                record = json.loads(path.read_bytes())
+            except (OSError, ValueError):
+                continue
+            if (not isinstance(record, dict) or record.get("steam_build") != build
+                    or record.get("mod_version") != "4.1.0" or not isinstance(record.get("passes"), dict)):
+                continue
+            for name, pair in unknown.copy().items():
+                entry = record["passes"].get(name)
+                if isinstance(entry, dict) and (entry.get("game_sha256"), entry.get("enhanced_sha256")) == pair:
+                    del unknown[name]
+            if not unknown:
+                return
+    raise ValueError(f"Couldn't verify {next(iter(unknown))}. Your installed files are unchanged.")
 
 
 def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> int:
@@ -282,7 +294,7 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
     check_steam()
 
     review = {name: result for name, result in results.items() if result.enhanced is None}
-    folder = f"Crimson-Desert-IGO-4.1.0-Steam-{build}"
+    folder = f"{PACKAGE_PREFIX}{build}"
     manifest = {"steam_build": build, "mod_version": "4.1.0", "passes": {}}
     for name in names:
         result = results[name]
@@ -290,38 +302,32 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
             "status": result.description, "game_sha256": sha256(current[name]),
             "enhanced_sha256": sha256(result.enhanced) if result.enhanced is not None else None,
         }
-        print(f"{name}: {result.description}")
 
     if review:
-        destination = staging / f"{folder}-v1.0.1-needs-review"
+        destination = staging / f"{folder}-v1.0.2-needs-review"
         files = {f"current/{name}": current[name] for name in names}
         files.update({f"review/{name}.txt": result.review for name, result in review.items()})
     else:
         destination = staging / folder
-        data_folder = "CrimsonInternalGraphicsData"
-        files = {f"{data_folder}/splash.png": original["splash.png"]}
+        xmls = {}
         for name, result in results.items():
-            files[f"{data_folder}/baseline/{name}"] = current[name]
-            files[f"{data_folder}/enhanced/{name}"] = result.enhanced
+            xmls[f"baseline/{name}"] = current[name]
+            xmls[f"enhanced/{name}"] = result.enhanced
+        files = {f"{DATA}/{key}": payload for key, payload in xmls.items()}
 
     files["manifest.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     staging.mkdir(parents=True, exist_ok=True)
     publish(destination, files)
     if review:
-        print("\nThe updater couldn't safely combine the game and mod changes. Your installed files are unchanged.")
-        print(f"Keep this folder if you report the problem: {destination}")
+        print("The game and mod changes conflict. Your installed files are unchanged.")
+        print(f"Details: {destination}")
         return 2
 
-    print(f"\nStaged {len(names)} XML pairs for Steam build {build}:")
-    print(destination / data_folder)
-    if not stage_only:
-        xmls = {
-            name.removeprefix(f"{data_folder}/"): payload
-            for name, payload in files.items()
-            if name.startswith(f"{data_folder}/") and name.endswith(".xml")
-        }
+    if stage_only:
+        print(f"Preview saved to {destination / DATA}")
+    else:
         swap(game, dmm, destination, xmls, manifest_source["asi_sha256"],
-             check_steam, partial(check_installed_xmls, original=original))
+             check_steam, partial(check_installed_xmls, original=original, updated=xmls, staging=staging))
     return 0
 
 
@@ -339,8 +345,6 @@ def main() -> int:
         return 0
     try:
         dmm, game = resolve_locations(TOOL, args.dmm_dir, args.game_dir)
-        print(f"Using DMM at {dmm}")
-        print(f"Using Crimson Desert at {game}")
         return run(game, args.staging_dir.resolve(), dmm, stage_only=args.stage_only)
     except (OSError, ValueError, KeyError, EOFError, ET.ParseError) as exc:
         print(f"Update stopped: {exc}", file=sys.stderr)

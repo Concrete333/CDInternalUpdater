@@ -19,7 +19,8 @@ if not exist "%UPDATER_PYTHON%" (
 
 "%UPDATER_PYTHON%" -E -s -B -c "import cryptography, lz4" >nul 2>&1
 if errorlevel 1 (
-    "%UPDATER_PYTHON%" -m pip --disable-pip-version-check install -r "%~dp0requirements.txt"
+    echo Setting up the updater for the first run...
+    "%UPDATER_PYTHON%" -m pip --quiet --disable-pip-version-check install -r "%~dp0requirements.txt"
     if errorlevel 1 goto setup_failed
 )
 

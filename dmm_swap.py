@@ -51,7 +51,7 @@ def source_plugin(dmm: Path, config: dict, expected_asi: str) -> Path:
         source = matches[0]
 
     if plugin_digest(source) != expected_asi:
-        raise ValueError(f"The mod at {source} is a different version. This updater supports Internal Graphics Overhaul 4.1.0 only.")
+        raise ValueError("The installed mod is a different version. This updater supports 4.1.0 only.")
     return source
 
 
@@ -67,10 +67,10 @@ def targets(game: Path, dmm: Path, expected_asi: str) -> dict[str, Path]:
     result = {"dmm": source.parent / DATA}
     deployed = game / "bin64" / PLUGIN
     if active != deployed.is_file():
-        raise ValueError("DMM's ASI toggle and the Steam copy disagree. Finish enabling or disabling it in DMM and retry.")
+        raise ValueError("Finish enabling or disabling the mod in DMM, then run the updater again.")
     if active:
         if plugin_digest(deployed) != expected_asi:
-            raise ValueError(f"The deployed ASI is a different version: {deployed}.")
+            raise ValueError("The game has a different version of the mod. Check the installed version in DMM.")
         result["game"] = deployed.parent / DATA
 
     for folder in result.values():
@@ -93,7 +93,7 @@ def replace_xml(path: Path, payload: bytes) -> None:
 
 
 def swap(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str,
-         check_steam: Callable[[], None], check_installed: Callable[[Path, dict[str, bytes]], None]) -> None:
+         check_steam: Callable[[], None], check_installed: Callable[[dict[str, bytes]], None]) -> None:
     require_closed()
     # Windows releases the lock when the handle closes, including after interruption.
     with (dmm / ".igo-rebase.lock").open("a+b") as lock:
@@ -106,7 +106,7 @@ def swap(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected
 
 
 def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str,
-                check_steam: Callable[[], None], check_installed: Callable[[Path, dict[str, bytes]], None]) -> None:
+                check_steam: Callable[[], None], check_installed: Callable[[dict[str, bytes]], None]) -> None:
     folders = targets(game, dmm, expected_asi)
     snapshot = {}
     changes = {}
@@ -119,13 +119,13 @@ def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], e
             current[name] = path.read_bytes()
         changed = [name for name, payload in files.items() if payload != current[name]]
         if changed:
-            check_installed(folder, current)
+            check_installed(current)
             snapshot[label] = current
             changes[label] = changed
 
     if not changes:
         check_steam()
-        print("\nDMM already has the staged XMLs in place.")
+        print("Internal Graphics Overhaul is up to date.")
         return
 
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S-%f")
@@ -142,7 +142,6 @@ def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], e
         json.dumps({label: str(folders[label]) for label in snapshot}, indent=2) + "\n",
         encoding="utf-8", newline="\n",
     )
-    print(f"\nBacked up the current XMLs to {backup}", flush=True)
 
     if targets(game, dmm, expected_asi) != folders:
         raise ValueError("The selected DMM or Steam ASI copy changed during backup. Run again.")
@@ -181,5 +180,5 @@ def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], e
             raise OSError(f"Swap stopped: {exc}. Restore incomplete: {errors[0]} Backup: {backup}.") from exc
         raise OSError(f"Swap stopped: {exc}. Previous XMLs are in place. Backup: {backup}.") from exc
 
-    for label in changes:
-        print(f"Updated {folders[label]}")
+    print("Update complete.")
+    print(f"Backup folder: {backup}")
