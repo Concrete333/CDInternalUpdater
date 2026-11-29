@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 import hashlib
 import json
@@ -25,7 +26,7 @@ def require_closed() -> None:
     if result.returncode:
         raise ValueError("Could not confirm that Crimson Desert is closed.")
     if b'"crimsondesert.exe",' in result.stdout.lower():
-        raise ValueError("Crimson Desert is running. Close it and rerun Rebase.cmd to apply the staged XMLs.")
+        raise ValueError("Crimson Desert is running. Close the game and run the updater again.")
 
 
 def plugin_digest(path: Path) -> str:
@@ -42,21 +43,22 @@ def source_plugin(dmm: Path, config: dict, expected_asi: str) -> Path:
         if value:
             registered = (dmm / value).resolve()
     if registered and registered.is_file() and registered.is_relative_to(mods):
-        if plugin_digest(registered) != expected_asi:
-            raise ValueError(f"DMM has registered a different ASI version at {registered}. This tool targets 4.1.0.")
         source = registered
     else:
-        matches = [p.resolve() for p in mods.glob(f"*/{PLUGIN}") if plugin_digest(p) == expected_asi]
+        matches = [p.resolve() for p in mods.glob(f"*/{PLUGIN}") if p.is_file()]
         if len(matches) != 1 or not matches[0].is_relative_to(mods):
             raise ValueError(f"Could not identify a single Internal Graphics Overhaul 4.1.0 copy under {mods}.")
         source = matches[0]
 
+    if plugin_digest(source) != expected_asi:
+        raise ValueError(f"The mod at {source} is a different version. This updater supports Internal Graphics Overhaul 4.1.0 only.")
     return source
 
 
 def targets(game: Path, dmm: Path, expected_asi: str) -> dict[str, Path]:
     config = json.loads((dmm / "config.json").read_text(encoding="utf-8-sig"))
     configured_game = config.get("gamePath")
+    game = game.resolve()
     if configured_game and (dmm / configured_game).resolve() != game:
         raise ValueError(f"Select {game} in DMM's game settings before applying the XMLs.")
     active = Path(PLUGIN).stem.casefold() in {name.casefold() for name in config.get("activeAsiMods", [])}
@@ -90,7 +92,8 @@ def replace_xml(path: Path, payload: bytes) -> None:
             temp.unlink(missing_ok=True)
 
 
-def swap(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str) -> None:
+def swap(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str,
+         check_steam: Callable[[], None], check_installed: Callable[[Path, dict[str, bytes]], None]) -> None:
     require_closed()
     # Windows releases the lock when the handle closes, including after interruption.
     with (dmm / ".igo-rebase.lock").open("a+b") as lock:
@@ -99,10 +102,11 @@ def swap(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected
             msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError as exc:
             raise ValueError("Another rebase is updating this DMM installation.") from exc
-        swap_locked(game, dmm, package, files, expected_asi)
+        swap_locked(game, dmm, package, files, expected_asi, check_steam, check_installed)
 
 
-def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str) -> None:
+def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], expected_asi: str,
+                check_steam: Callable[[], None], check_installed: Callable[[Path, dict[str, bytes]], None]) -> None:
     folders = targets(game, dmm, expected_asi)
     snapshot = {}
     changes = {}
@@ -115,10 +119,12 @@ def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], e
             current[name] = path.read_bytes()
         changed = [name for name, payload in files.items() if payload != current[name]]
         if changed:
+            check_installed(folder, current)
             snapshot[label] = current
             changes[label] = changed
 
     if not changes:
+        check_steam()
         print("\nDMM already has the staged XMLs in place.")
         return
 
@@ -147,9 +153,11 @@ def swap_locked(game: Path, dmm: Path, package: Path, files: dict[str, bytes], e
             folder = folders[label]
             if any((folder / name).read_bytes() != payload for name, payload in snapshot[label].items()):
                 raise ValueError(f"{folder} changed during backup. Run again after DMM has finished.")
+            check_steam()
             for name in selected:
                 written.append((label, name))
                 replace_xml(folder / name, files[name])
+        check_steam()
         for label, current in snapshot.items():
             for name in current:
                 if (folders[label] / name).read_bytes() != files[name]:

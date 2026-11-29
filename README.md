@@ -1,37 +1,43 @@
 # Crimson Desert Internal Graphics Updater
 
-Updates the render-pass XMLs for **Internal Graphics Overhaul 4.1.0** on the Steam version of Crimson Desert with Definitive Mod Manager (DMM).
+After a Steam patch, this tool updates the ten graphics files used by [Internal Graphics Overhaul 4.1.0](https://www.nexusmods.com/crimsondesert/mods/651). It works with Definitive Mod Manager (DMM) on 64-bit Windows.
 
-## Download
+## How to use it
 
-- **Standalone Windows x64** — [Download CDInternalUpdater.exe](https://github.com/Concrete333/CDInternalUpdater/releases/latest/download/CDInternalUpdater.exe) to a writable folder. Double-click it to run. The unsigned executable includes Python and the merge code.
-- **Readable scripts** — [Download the source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/heads/main.zip), extract it, and run **Rebase.cmd**. This option needs [Python 3.11 or newer](https://www.python.org/downloads/windows/) and installs its Python dependencies on the first run.
+1. Let Steam finish updating Crimson Desert, then close the game. Open DMM and make sure Internal Graphics Overhaul 4.1.0 is installed.
+2. [Download CDInternalUpdater.exe](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.1/CDInternalUpdater.exe). Put it in a folder of its own and double-click it. If it asks for a folder, drag that folder into the window and press Enter.
+3. When the update finishes, make sure the mod is enabled in DMM and launch the game as usual.
 
-## Run the updater
+Keep the updater folder. It holds the original 4.1.0 files and your backups. After the next Steam patch, run the same updater again.
 
-1. Install an original copy of [Internal Graphics Overhaul 4.1.0](https://www.nexusmods.com/crimsondesert/mods/651) in DMM.
-2. Open DMM and close Crimson Desert. Run **CDInternalUpdater.exe** or **Rebase.cmd**. It finds the open DMM and reads the game folder from DMM's settings. If detection fails, paste or drag the requested folder into the window and press Enter.
-3. Launch as usual once the updater finishes. If the ASI was enabled, its Steam copy is updated along with the DMM copy. If it was disabled, enable it in DMM for the test.
+**Prefer the scripts?** Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/), download the [v1.0.1 source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.1.zip), choose **Extract All**, then double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
 
-The first run saves a local copy of the original 4.1.0 XMLs for repeat updates. Each run stages its result under **staging** beside the launcher. The launcher prints the backup location for every swap. After launch, check **CrimsonInternalGraphics.log** in the game's **bin64** folder for **applied=10/10**, **stale=0** and **rejected=0**.
+## Game patches and mod updates
 
-## Options and recovery
+The updater reads the graphics files from your installed Steam patch. If it can't combine the changes safely, it leaves your installed files alone. Keep the folder whose name ends in `-needs-review` if you report the problem.
 
-- Run **CDInternalUpdater.exe --stage-only** or **Rebase.cmd --stage-only** to inspect the staged files before applying them. You can also pass **--dmm-dir** or **--game-dir** followed by a quoted folder path. If you moved the game, select its new folder in DMM before applying the XMLs.
-- If you have already rebased 4.1.0 before your first run, extract the original mod archive. Copy its **CrimsonInternalGraphicsData** folder beside the launcher, rename the copy **original-4.1.0**, and run again.
-- For a rollback, close the game and copy the backed-up XMLs from the **dmm** and, if present, **game** backup folders to the corresponding locations shown in **locations.json** in that backup.
-- A staging folder ending in **-needs-review** contains changes that need a manual merge. A future game patch can also require an ASI update if the plugin log says the engine XML parser signature was not found.
+A game patch can also break the mod's plugin. After launching, you can check `bin64/CrimsonInternalGraphics.log` in the game folder. Look for `applied=10/10`, `stale=0` and `rejected=0`. If the log says the engine XML parser signature was not found, the mod itself needs an update.
 
-The read-only archive reader is adapted from [CDMW Full](https://github.com/Ratty123/CDMW-Full). See [its MIT license](LICENSE-CDMW.txt).
+**A new version of Internal Graphics Overhaul?** Follow the mod author's instructions for that version. This updater supports 4.1.0 only. It stops before replacing a different plugin or graphics files it doesn't recognize.
 
-## Build the executable
+## Recovery
 
-In a 64-bit Python environment on Windows, install the runtime and build requirements and run the build script.
+- **Asked for the original files?** Extract the original 4.1.0 mod download. Copy its `CrimsonInternalGraphicsData` folder beside the updater, name the copy `original-4.1.0`, and run the updater again.
+- **Want to undo an update?** Close the game. Open the backup folder printed by the updater and look in `locations.json`. For each entry listed, open the matching backup folder (`dmm` or `game`) and copy its `baseline` and `enhanced` folders to the location shown. Allow Windows to replace the files.
+
+<details>
+<summary>Command-line options and build instructions</summary>
+
+Use `--stage-only` to preview the updated files. To specify a folder, pass `--game-dir`, `--dmm-dir` or `--staging-dir` followed by the path in quotes. If you moved the game, select its new folder in DMM first.
+
+These commands build the EXE with 64-bit Python 3.13 on Windows.
 
 ~~~powershell
-py -3 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-build.txt
 .\.venv\Scripts\python.exe build_windows.py
 ~~~
 
-The build writes **dist/CDInternalUpdater.exe**. Run it with **--licenses** to print the bundled third-party notices.
+The build writes `dist/CDInternalUpdater.exe`. Use `--licenses` to print the bundled notices. The archive reader comes from [CDMW Full](https://github.com/Ratty123/CDMW-Full) under [its MIT license](LICENSE-CDMW.txt).
+
+</details>

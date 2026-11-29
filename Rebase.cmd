@@ -7,7 +7,12 @@ if not exist "%UPDATER_PYTHON%" (
     if errorlevel 1 (
         python -m venv "%~dp0.venv"
     ) else (
-        py -3 -m venv "%~dp0.venv"
+        py -3.13 -c "import sys" >nul 2>&1
+        if errorlevel 1 (
+            py -3 -m venv "%~dp0.venv"
+        ) else (
+            py -3.13 -m venv "%~dp0.venv"
+        )
     )
     if errorlevel 1 goto setup_failed
 )
@@ -24,6 +29,7 @@ pause
 exit /b %igo_exit%
 
 :setup_failed
-echo Setup failed. Check that Python 3.11 or newer is installed and try again.
+echo Setup failed. Use CDInternalUpdater.exe, or install 64-bit Python 3.13,
+echo extract the source ZIP into a fresh folder, and run Rebase.cmd again.
 pause
 exit /b 1

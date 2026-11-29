@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -202,10 +203,16 @@ def rebase_pass(
         validate_xml(enhanced)
         return MergeResult(enhanced, "original enhancement")
 
-    merged, has_conflicts = merge_text(xml_text(current), xml_text(original), xml_text(enhanced))
-    if has_conflicts and name == "renderpassglobalillumination.xml":
-        merged = CONFLICT.sub(merge_shader_conditions, merged)
-    if MARKER.search(merged):
+    versions = xml_text(current), xml_text(original), xml_text(enhanced)
+    # Keep successful v1.0.0 results byte-for-byte, including shader whitespace.
+    # If that merge stops, try separating edits on neighboring lines.
+    for group_adjacent in (True, False):
+        merged, has_conflicts = merge_text(*versions, group_adjacent=group_adjacent)
+        if has_conflicts and name == "renderpassglobalillumination.xml":
+            merged = CONFLICT.sub(merge_shader_conditions, merged)
+        if not MARKER.search(merged):
+            break
+    else:
         return MergeResult(None, "overlapping edits need review", merged.encode("utf-8"))
 
     if b"\r\n" in current:
@@ -237,6 +244,27 @@ def publish(destination: Path, files: dict[str, bytes]) -> None:
         raise ValueError(f"{destination} already exists with different contents. Choose another staging folder.")
 
 
+def check_installed_xmls(folder: Path, installed: dict[str, bytes], *, original: dict[str, bytes]) -> None:
+    # A new mod release can change the XMLs while keeping the same plugin.
+    # Replay 4.1.0 against the installed baseline to recognize earlier updates
+    # even when the updater has moved and its old staging folder is unavailable.
+    for baseline, current in installed.items():
+        if not baseline.startswith("baseline/"):
+            continue
+        name = Path(baseline).name
+        enhanced = f"enhanced/{name}"
+        try:
+            expected = rebase_pass(name, current, original[baseline], original[enhanced]).enhanced
+        except (ET.ParseError, UnicodeError):
+            expected = None
+        if expected != installed[enhanced]:
+            raise ValueError(
+                f"The installed files for {name} in {folder} do not match Internal Graphics Overhaul 4.1.0 "
+                "or a previous update made from it. They may be from a newer mod or have been edited. "
+                "Your installed files have been left alone."
+            )
+
+
 def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> int:
     build = steam_build(game)
     manifest_source = json.loads((RESOURCES / "original-manifest.json").read_text(encoding="utf-8"))
@@ -247,8 +275,11 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
         name: rebase_pass(name, current[name], original[f"baseline/{name}"], original[f"enhanced/{name}"])
         for name in names
     }
-    if steam_build(game) != build or any(file_stamp(path) != stamp for path, stamp in archive_stamps.items()):
-        raise ValueError("Steam changed the game files while they were being read. Run again after the update.")
+    def check_steam() -> None:
+        if steam_build(game) != build or any(file_stamp(path) != stamp for path, stamp in archive_stamps.items()):
+            raise ValueError("Steam changed the game files. Let Steam finish updating, then run the updater again.")
+
+    check_steam()
 
     review = {name: result for name, result in results.items() if result.enhanced is None}
     folder = f"Crimson-Desert-IGO-4.1.0-Steam-{build}"
@@ -262,7 +293,7 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
         print(f"{name}: {result.description}")
 
     if review:
-        destination = staging / f"{folder}-needs-review"
+        destination = staging / f"{folder}-v1.0.1-needs-review"
         files = {f"current/{name}": current[name] for name in names}
         files.update({f"review/{name}.txt": result.review for name, result in review.items()})
     else:
@@ -277,7 +308,8 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
     staging.mkdir(parents=True, exist_ok=True)
     publish(destination, files)
     if review:
-        print(f"\nReview needed for {len(review)} render pass(es): {destination}")
+        print("\nThe updater couldn't safely combine the game and mod changes. Your installed files are unchanged.")
+        print(f"Keep this folder if you report the problem: {destination}")
         return 2
 
     print(f"\nStaged {len(names)} XML pairs for Steam build {build}:")
@@ -288,7 +320,8 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
             for name, payload in files.items()
             if name.startswith(f"{data_folder}/") and name.endswith(".xml")
         }
-        swap(game, dmm, destination, xmls, manifest_source["asi_sha256"])
+        swap(game, dmm, destination, xmls, manifest_source["asi_sha256"],
+             check_steam, partial(check_installed_xmls, original=original))
     return 0
 
 
@@ -310,7 +343,7 @@ def main() -> int:
         print(f"Using Crimson Desert at {game}")
         return run(game, args.staging_dir.resolve(), dmm, stage_only=args.stage_only)
     except (OSError, ValueError, KeyError, EOFError, ET.ParseError) as exc:
-        print(f"Rebase stopped: {exc}", file=sys.stderr)
+        print(f"Update stopped: {exc}", file=sys.stderr)
         return 1
 
 

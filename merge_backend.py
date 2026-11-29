@@ -33,7 +33,7 @@ def _conflict_line_end(text: str) -> str:
     return text + "\n" if text and not text.endswith("\n") else text
 
 
-def merge_text(current: str, original: str, enhanced: str) -> tuple[str, bool]:
+def merge_text(current: str, original: str, enhanced: str, *, group_adjacent: bool = False) -> tuple[str, bool]:
     """Merge LF text and flag unresolved changes with diff3 conflict markers."""
     if current == original:
         return enhanced, False
@@ -44,18 +44,25 @@ def merge_text(current: str, original: str, enhanced: str) -> tuple[str, bool]:
     edits = sorted(
         [(edit, "current") for edit in _edits(base, StringIO(current).readlines())]
         + [(edit, "enhanced") for edit in _edits(base, StringIO(enhanced).readlines())],
-        key=lambda item: item[0].start,
+        key=lambda item: (item[0].start, item[0].end),
     )
     parts = []
     has_conflicts = False
     cursor = index = 0
     while index < len(edits):
-        first, _ = edits[index]
-        start = end = first.start
+        first, side = edits[index]
+        start, end = first.start, first.end
         changes: dict[str, list[_Edit]] = {"current": [], "enhanced": []}
-        # Git diff3 groups touching edits as well as overlapping edits.
-        while index < len(edits) and edits[index][0].start <= end:
+        changes[side].append(first)
+        index += 1
+        while index < len(edits):
             edit, side = edits[index]
+            # Line ranges exclude their end. Two insertions at the same gap
+            # still compete, even though neither consumes a line.
+            if edit.start > end:
+                break
+            if edit.start == end and not group_adjacent and not (start == end == edit.end):
+                break
             changes[side].append(edit)
             end = max(end, edit.end)
             index += 1

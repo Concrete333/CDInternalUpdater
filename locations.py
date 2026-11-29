@@ -14,7 +14,9 @@ def _path(value: str | Path) -> Path | None:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
         value = value[1:-1]
     try:
-        return Path(value).resolve() if value else None
+        # Steam keeps its manifest beside the library path, even if the game
+        # folder is a junction to another drive.
+        return Path(os.path.abspath(value)) if value else None
     except (OSError, ValueError):
         return None
 
@@ -26,7 +28,7 @@ def _dmm_folder(value: str | Path) -> Path | None:
     if folder.name.casefold() in {"dmm.exe", "config.json"}:
         folder = folder.parent
     if (folder / "DMM.exe").is_file() and (folder / "config.json").is_file():
-        return folder
+        return folder.resolve()
     return None
 
 
@@ -94,7 +96,7 @@ def resolve_locations(tool: Path, dmm_dir: Path | None, game_dir: Path | None) -
         dmm = _dmm_folder(dmm_dir)
         if dmm is None:
             raise ValueError(f"No DMM.exe and config.json found at {dmm_dir}.")
-    else:
+    elif (dmm := _running_dmm()) is None:
         tool = tool.resolve()
         candidates = (tool, *tool.parents, tool.parent / "DMM")
         for candidate in candidates:
@@ -102,7 +104,7 @@ def resolve_locations(tool: Path, dmm_dir: Path | None, game_dir: Path | None) -
             if dmm is not None:
                 break
         else:
-            dmm = _running_dmm() or _ask_folder("DMM", _dmm_folder)
+            dmm = _ask_folder("DMM", _dmm_folder)
 
     if game_dir is not None:
         game = _game_folder(game_dir)
