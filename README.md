@@ -1,36 +1,50 @@
 # Crimson Desert Internal Graphics Updater
 
-After a Steam patch, this tool updates the ten graphics files used by [Internal Graphics Overhaul 4.1.0](https://www.nexusmods.com/crimsondesert/mods/651). It works with Definitive Mod Manager (DMM) on 64-bit Windows.
+Use this after Steam patches Crimson Desert to update the graphics files for [Internal Graphics Overhaul](https://www.nexusmods.com/crimsondesert/mods/651). You'll need the mod installed in Definitive Mod Manager (DMM).
 
-## How to use it
+## Run the updater
 
-1. Let Steam finish updating Crimson Desert, then close the game. Open DMM and make sure Internal Graphics Overhaul 4.1.0 is installed.
-2. [Download CDInternalUpdater.exe](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.1/CDInternalUpdater.exe). Put it in a folder of its own and double-click it. If it asks for a folder, drag that folder into the window and press Enter.
-3. When the update finishes, make sure the mod is enabled in DMM and launch the game as usual.
+1. [Download CDInternalUpdater.exe for 64-bit Windows](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.1/CDInternalUpdater.exe). Save it in a folder you can find again, such as `Documents\Crimson Desert Updater`.
+2. Let Steam finish updating the game. Close Crimson Desert, open DMM, then double-click **CDInternalUpdater.exe**. If it asks where DMM or the game is installed, drag the requested folder from File Explorer into the updater window and press **Enter**.
+3. When the update finishes, make sure Internal Graphics Overhaul is enabled in DMM and start the game. Run the same updater again after the next Steam patch.
 
-Keep the updater folder. It holds the original 4.1.0 files and your backups. After the next Steam patch, run the same updater again.
-
-**Prefer the scripts?** Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/), download the [v1.0.1 source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.1.zip), choose **Extract All**, then double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
-
-## Game patches and mod updates
-
-The updater reads the graphics files from your installed Steam patch. If it can't combine the changes safely, it leaves your installed files alone. Keep the folder whose name ends in `-needs-review` if you report the problem.
-
-A game patch can also break the mod's plugin. After launching, you can check `bin64/CrimsonInternalGraphics.log` in the game folder. Look for `applied=10/10`, `stale=0` and `rejected=0`. If the log says the engine XML parser signature was not found, the mod itself needs an update.
-
-**A new version of Internal Graphics Overhaul?** Follow the mod author's instructions for that version. This updater supports 4.1.0 only. It stops before replacing a different plugin or graphics files it doesn't recognize.
-
-## Recovery
-
-- **Asked for the original files?** Extract the original 4.1.0 mod download. Copy its `CrimsonInternalGraphicsData` folder beside the updater, name the copy `original-4.1.0`, and run the updater again.
-- **Want to undo an update?** Close the game. Open the backup folder printed by the updater and look in `locations.json`. For each entry listed, open the matching backup folder (`dmm` or `game`) and copy its `baseline` and `enhanced` folders to the location shown. Allow Windows to replace the files.
+If the game and mod change the same setting and the updater can't combine them, it leaves your installed files alone. Include the folder ending in `-needs-review` if you report the problem.
 
 <details>
-<summary>Command-line options and build instructions</summary>
+<summary>Run the Python scripts instead</summary>
 
-Use `--stage-only` to preview the updated files. To specify a folder, pass `--game-dir`, `--dmm-dir` or `--staging-dir` followed by the path in quotes. If you moved the game, select its new folder in DMM first.
+Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/). Download the [source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.1.zip), right-click it and choose **Extract All**. Open the extracted folder and double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
 
-These commands build the EXE with 64-bit Python 3.13 on Windows.
+</details>
+
+## Undo an update
+
+The updater automatically saves the files it replaces. Close Crimson Desert before restoring them.
+
+1. In File Explorer, open the folder where you saved the updater, then open `staging`. Each Steam patch has its own folder. Open the one for the update you want to undo, then open `backups`.
+2. Choose the folder dated when you ran the updater. For example, this backup was made on 29 November 2026 at 1:13 pm.
+
+   ```text
+   staging\Crimson-Desert-IGO-4.1.0-Steam-26949954\backups\20261129-131355-683987
+   ```
+
+3. Inside that dated folder, open `locations.json` with Notepad. It lists the folder on your PC that goes with each backup, labeled `dmm` or `game`.
+4. Open `dmm` in the backup if it's there. Select the two folders named `baseline` and `enhanced` and copy them. In a second File Explorer window, open the `CrimsonInternalGraphicsData` folder listed next to `dmm` in Notepad. Paste the two folders there and choose **Replace the files in the destination**.
+5. If the backup contains `game`, do the same with its `baseline` and `enhanced` folders, using the location listed next to `game`.
+
+<details>
+<summary>Check that the mod loaded</summary>
+
+After starting the game, open `bin64\CrimsonInternalGraphics.log` in the Crimson Desert folder with Notepad. If all ten graphics files loaded, you'll see `applied=10/10`, `stale=0` and `rejected=0`.
+
+</details>
+
+<details>
+<summary>Command-line options and building the EXE</summary>
+
+Use `--stage-only` to preview the updated files. Use `--dmm-dir` or `--game-dir` to specify the DMM or game folder, or `--staging-dir` to choose where to save the preview and backups. Put each folder path in quotes.
+
+To build the EXE from the source folder on Windows, run these commands with 64-bit Python 3.13 installed.
 
 ~~~powershell
 py -3.13 -m venv .venv
@@ -38,6 +52,8 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe build_windows.py
 ~~~
 
-The build writes `dist/CDInternalUpdater.exe`. Use `--licenses` to print the bundled notices. The archive reader comes from [CDMW Full](https://github.com/Ratty123/CDMW-Full) under [its MIT license](LICENSE-CDMW.txt).
+The EXE is saved in `dist`. Run it with `--licenses` to read the license notices. The archive reader comes from [CDMW Full](https://github.com/Ratty123/CDMW-Full) under [its MIT license](LICENSE-CDMW.txt).
 
 </details>
+
+This updater supports 4.1.0 only.
