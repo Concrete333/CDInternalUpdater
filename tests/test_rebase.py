@@ -4,11 +4,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from rebase import PACKAGE_PREFIX, check_installed_xmls, rebase_pass, sha256
+from rebase import package_prefix, check_installed_xmls, rebase_pass, sha256
 
 
 class InstalledGraphicsTests(unittest.TestCase):
     name = "lighting.xml"
+    version = "test-mod"
     baseline = b'<A value="0"/>\n<B value="0"/>\n<C value="0"/>\n'
     enhanced = b'<A value="1"/>\n<B value="0"/>\n<C value="1"/>\n'
 
@@ -27,14 +28,16 @@ class InstalledGraphicsTests(unittest.TestCase):
         return {f"baseline/{self.name}": baseline, f"enhanced/{self.name}": enhanced}
 
     def check(self, installed):
-        check_installed_xmls(installed, original=self.original, updated=self.original, staging=self.staging)
+        check_installed_xmls(installed, original=self.original, updated=self.original,
+                             staging=self.staging, mod_version=self.version)
 
-    def record(self, pair, build="123"):
-        package = self.staging / (PACKAGE_PREFIX + build)
+    def record(self, pair, build="123", version=None):
+        version = version or self.version
+        package = self.staging / (package_prefix(version) + build)
         package.mkdir()
         entry = {"game_sha256": sha256(pair[f"baseline/{self.name}"]),
                  "enhanced_sha256": sha256(pair[f"enhanced/{self.name}"])}
-        manifest = {"mod_version": "4.1.0", "steam_build": build, "passes": {self.name: entry}}
+        manifest = {"mod_version": version, "steam_build": build, "passes": {self.name: entry}}
         (package / "manifest.json").write_text(json.dumps(manifest))
 
     def test_consistent_paired_edits_are_preserved(self):
@@ -56,6 +59,12 @@ class InstalledGraphicsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check(self.pair(self.baseline, self.previous[f"enhanced/{self.name}"]))
 
+    def test_another_mod_versions_record_cannot_authorize_a_swap(self):
+        self.record(self.previous, version="different-mod")
+        with self.assertRaises(ValueError):
+            self.check(self.previous)
+
     def test_accept_original_and_current_game_pairs_without_history(self):
         for pair in (self.original, self.previous):
-            check_installed_xmls(pair, original=self.original, updated=self.previous, staging=self.staging)
+            check_installed_xmls(pair, original=self.original, updated=self.previous,
+                                 staging=self.staging, mod_version=self.version)

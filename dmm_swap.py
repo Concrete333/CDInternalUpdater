@@ -1,4 +1,4 @@
-"""Back up and install the managed XML pairs for DMM's 4.1.0 ASI."""
+"""Back up and install the mod's graphics files."""
 
 from __future__ import annotations
 
@@ -47,11 +47,11 @@ def source_plugin(dmm: Path, config: dict, expected_asi: str) -> Path:
     else:
         matches = [p.resolve() for p in mods.glob(f"*/{PLUGIN}") if p.is_file()]
         if len(matches) != 1 or not matches[0].is_relative_to(mods):
-            raise ValueError(f"Could not identify a single Internal Graphics Overhaul 4.1.0 copy under {mods}.")
+            raise ValueError(f"Couldn't identify a single Internal Graphics Overhaul installation in {mods}.")
         source = matches[0]
 
     if plugin_digest(source) != expected_asi:
-        raise ValueError("The installed mod is a different version. This updater supports 4.1.0 only.")
+        raise ValueError("The installed mod plugin doesn't match this updater.")
     return source
 
 

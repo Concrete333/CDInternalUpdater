@@ -1,4 +1,4 @@
-"""Rebase Internal Graphics Overhaul 4.1.0 for the installed Steam build."""
+"""Update Internal Graphics Overhaul for the installed Steam build."""
 
 from __future__ import annotations
 
@@ -26,8 +26,6 @@ RESOURCES = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)
 TOOL = Path(sys.executable).resolve().parent if FROZEN else RESOURCES
 DEFAULT_STAGING = TOOL / "staging"
-ORIGINAL = TOOL / "original-4.1.0"
-PACKAGE_PREFIX = "Crimson-Desert-IGO-4.1.0-Steam-"
 
 BARE_AMPERSAND = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#[0-9]+;|#x[0-9a-fA-F]+;)")
 COMMENTS = re.compile(r"<!--(.*?)-->", re.S)
@@ -50,6 +48,10 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def package_prefix(mod_version: str) -> str:
+    return f"Crimson-Desert-IGO-{mod_version}-Steam-"
+
+
 def steam_build(game: Path) -> str:
     manifest = game.parent.parent / "appmanifest_3321460.acf"
     if not (game / "bin64" / "CrimsonDesert.exe").is_file():
@@ -70,8 +72,10 @@ def steam_build(game: Path) -> str:
 
 
 def original_data(dmm: Path, manifest: dict) -> dict[str, bytes]:
-    if ORIGINAL.is_dir():
-        source = ORIGINAL
+    version = manifest["mod_version"]
+    originals = TOOL / f"original-{version}"
+    if originals.is_dir():
+        source = originals
     else:
         config = json.loads((dmm / "config.json").read_text(encoding="utf-8-sig"))
         source = source_plugin(dmm, config, manifest["asi_sha256"]).parent / DATA
@@ -80,11 +84,11 @@ def original_data(dmm: Path, manifest: dict) -> dict[str, bytes]:
     for name, expected in manifest["sha256"].items():
         path = source / name
         if not path.is_file() or sha256(payload := path.read_bytes()) != expected:
-            raise ValueError(f"Couldn't verify the original 4.1.0 file {name}. Your installed files are unchanged.")
+            raise ValueError(f"Couldn't verify the original {version} file {name}. Your installed files are unchanged.")
         data[name] = payload
 
-    if source != ORIGINAL:
-        publish(ORIGINAL, data)
+    if source != originals:
+        publish(originals, data)
     return data
 
 
@@ -201,8 +205,8 @@ def rebase_pass(
         return MergeResult(enhanced, "original enhancement")
 
     versions = xml_text(current), xml_text(original), xml_text(enhanced)
-    # Keep successful v1.0.0 results byte-for-byte, including shader whitespace.
-    # If that merge stops, try separating edits on neighboring lines.
+    # Group edits first to preserve shader whitespace. If that merge stops,
+    # try separating edits on neighboring lines.
     for group_adjacent in (True, False):
         merged, has_conflicts = merge_text(*versions, group_adjacent=group_adjacent)
         if has_conflicts and name == "renderpassglobalillumination.xml":
@@ -242,7 +246,7 @@ def publish(destination: Path, files: dict[str, bytes]) -> None:
 
 
 def check_installed_xmls(installed: dict[str, bytes], *, original: dict[str, bytes],
-                         updated: dict[str, bytes], staging: Path) -> None:
+                         updated: dict[str, bytes], staging: Path, mod_version: str) -> None:
     # Compare both halves to the same independent reference. Using the installed
     # baseline to regenerate a reference would also reproduce a user's paired edit.
     unknown = {}
@@ -256,9 +260,10 @@ def check_installed_xmls(installed: dict[str, bytes], *, original: dict[str, byt
     if not unknown:
         return
 
+    prefix = package_prefix(mod_version)
     for directory in {staging, DEFAULT_STAGING}:
-        for path in directory.glob(f"{PACKAGE_PREFIX}*/manifest.json"):
-            build = path.parent.name.removeprefix(PACKAGE_PREFIX)
+        for path in directory.glob(f"{prefix}*/manifest.json"):
+            build = path.parent.name.removeprefix(prefix)
             if not build.isdecimal():
                 continue
             try:
@@ -266,7 +271,7 @@ def check_installed_xmls(installed: dict[str, bytes], *, original: dict[str, byt
             except (OSError, ValueError):
                 continue
             if (not isinstance(record, dict) or record.get("steam_build") != build
-                    or record.get("mod_version") != "4.1.0" or not isinstance(record.get("passes"), dict)):
+                    or record.get("mod_version") != mod_version or not isinstance(record.get("passes"), dict)):
                 continue
             for name, pair in unknown.copy().items():
                 entry = record["passes"].get(name)
@@ -280,6 +285,7 @@ def check_installed_xmls(installed: dict[str, bytes], *, original: dict[str, byt
 def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> int:
     build = steam_build(game)
     manifest_source = json.loads((RESOURCES / "original-manifest.json").read_text(encoding="utf-8"))
+    mod_version = manifest_source["mod_version"]
     original = original_data(dmm, manifest_source)
     names = sorted(Path(key).name for key in original if key.startswith("baseline/"))
     current, archive_stamps = game_passes(game, names)
@@ -294,8 +300,8 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
     check_steam()
 
     review = {name: result for name, result in results.items() if result.enhanced is None}
-    folder = f"{PACKAGE_PREFIX}{build}"
-    manifest = {"steam_build": build, "mod_version": "4.1.0", "passes": {}}
+    folder = f"{package_prefix(mod_version)}{build}"
+    manifest = {"steam_build": build, "mod_version": mod_version, "passes": {}}
     for name in names:
         result = results[name]
         manifest["passes"][name] = {
@@ -304,7 +310,7 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
         }
 
     if review:
-        destination = staging / f"{folder}-v1.0.2-needs-review"
+        destination = staging / f"{folder}-needs-review"
         files = {f"current/{name}": current[name] for name in names}
         files.update({f"review/{name}.txt": result.review for name, result in review.items()})
     else:
@@ -327,7 +333,8 @@ def run(game: Path, staging: Path, dmm: Path, *, stage_only: bool = False) -> in
         print(f"Preview saved to {destination / DATA}")
     else:
         swap(game, dmm, destination, xmls, manifest_source["asi_sha256"],
-             check_steam, partial(check_installed_xmls, original=original, updated=xmls, staging=staging))
+             check_steam, partial(check_installed_xmls, original=original, updated=xmls,
+                                  staging=staging, mod_version=mod_version))
     return 0
 
 
