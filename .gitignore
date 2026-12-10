@@ -1,6 +1,6 @@
 /.venv/
-/__pycache__/
-/original-4.1.0/
+__pycache__/
+/original-[0-9]*/
 /staging/
 /build/
 /dist/

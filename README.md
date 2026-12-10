@@ -4,7 +4,7 @@ Use this after Steam patches Crimson Desert to update the graphics files for [In
 
 ## Run the updater
 
-1. [Download CDInternalUpdater.exe for 64-bit Windows](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.3/CDInternalUpdater.exe). Save it in a folder you can find again, such as `Documents\Crimson Desert Updater`.
+1. [Download CDInternalUpdater.exe for 64-bit Windows](https://github.com/Concrete333/CDInternalUpdater/releases/download/v1.0.4/CDInternalUpdater.exe). Save it in a folder you can find again, such as `Documents\Crimson Desert Updater`.
 2. Let Steam finish updating the game. Close Crimson Desert, open DMM, then double-click **CDInternalUpdater.exe**. If it asks where DMM or the game is installed, drag the requested folder from File Explorer into the updater window and press **Enter**.
 3. When the update finishes, make sure Internal Graphics Overhaul is enabled in DMM and start the game. Keep the updater in this folder and run it again after the next Steam patch.
 
@@ -13,7 +13,7 @@ If the updater finds graphics files it cannot recognize, it stops and keeps your
 <details>
 <summary>Run the Python scripts instead</summary>
 
-Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/). Download the [source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.3.zip), right-click it and choose **Extract All**. Open the extracted folder and double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
+Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/windows/). Download the [source ZIP](https://github.com/Concrete333/CDInternalUpdater/archive/refs/tags/v1.0.4.zip), right-click it and choose **Extract All**. Open the extracted folder and double-click **Rebase.cmd**. The first run downloads the Python packages it needs.
 
 </details>
 
@@ -22,10 +22,10 @@ Install [64-bit Python 3.13 for Windows](https://www.python.org/downloads/window
 The updater automatically saves the files it replaces. Close Crimson Desert before restoring them.
 
 1. In File Explorer, open the folder where you saved the updater, then open `staging`. Each Steam patch has its own folder. Open the one for the update you want to undo, then open `backups`.
-2. Choose the folder dated when you ran the updater. For example, this backup was made on 29 November 2026 at 6:25 pm.
+2. Choose the folder dated when you ran the updater. For example, this backup was made on 10 December 2026 at 8:54 am.
 
    ```text
-   staging\Crimson-Desert-IGO-4.2.0-Steam-30000001\backups\20261129-182502-880541
+   staging\Crimson-Desert-IGO-4.2.1-Steam-27279318\backups\20261210-085404-743026
    ```
 
 3. Inside that dated folder, open `locations.json` with Notepad. It lists the folder on your PC that goes with each backup, labeled `dmm` or `game`.
@@ -56,4 +56,4 @@ The EXE is saved in `dist`. Run it with `--licenses` to read the license notices
 
 </details>
 
-This updater supports 4.2.0 only.
+This updater supports 4.2.1 only.

@@ -1,5 +1,5 @@
 {
-  "mod_version": "4.2.0",
+  "mod_version": "4.2.1",
   "mod_page": "https://www.nexusmods.com/crimsondesert/mods/651",
   "archive_reader_source": "https://github.com/Ratty123/CDMW-Full/blob/4826449409d3842407b5e4225c0ba38eb7e6a3e3/cdmw/core/archive_format.py",
   "sha256": {
